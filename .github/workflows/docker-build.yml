@@ -66,3 +66,12 @@ jobs:
           platforms: ${{ matrix.platform }}
           push: false
           tags: sentinel-frontend:test-${{ matrix.suffix }}
+
+      - name: Build Render single-container image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.render
+          platforms: ${{ matrix.platform }}
+          push: false
+          tags: sentinel-render:test-${{ matrix.suffix }}
