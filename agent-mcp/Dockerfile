@@ -54,7 +54,7 @@ RUN python -m venv /opt/database-tools \
 
 
 # Install Node.js testing and analysis tools
-RUN npm install --global \
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --global \
     eslint prettier @biomejs/biome jscpd depcheck knip madge \
     dependency-cruiser markdownlint-cli jest vitest newman \
     @usebruno/cli dredd @stryker-mutator/core \
