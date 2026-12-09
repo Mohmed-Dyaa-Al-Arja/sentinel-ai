@@ -4,6 +4,8 @@
 
 FROM python:3.11.18-slim-bookworm
 
+ARG TARGETARCH
+
 WORKDIR /app/agent-mcp
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -27,7 +29,12 @@ RUN apt-get update \
     && apt-get update \
     && apt-get install -y --no-install-recommends k6 \
     && rm -rf /var/lib/apt/lists/* \
-    && curl -sL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz \
+    && case "$TARGETARCH" in \
+         amd64) GITLEAKS_ARCH=x64 ;; \
+         arm64) GITLEAKS_ARCH=arm64 ;; \
+         *) echo "Unsupported build architecture for Gitleaks: $TARGETARCH" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${GITLEAKS_ARCH}.tar.gz" \
     | tar xz -C /usr/local/bin gitleaks
 
 # Copy Python requirements
