@@ -1,0 +1,73 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sentinel
+      POSTGRES_PASSWORD: sentinel
+      POSTGRES_DB: sentinel
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sentinel"]
+      interval: 5s
+      retries: 10
+  agent:
+    build:
+      context: .
+      dockerfile: agent-mcp/Dockerfile
+    environment:
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      AGENT_ALLOWED_ROOT: /data/storage
+      PERFORMANCE_ALLOWED_HOSTS: ${PERFORMANCE_ALLOWED_HOSTS:-backend,frontend}
+    volumes: [storage:/data/storage]
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ["3000:80"]
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg2://sentinel:sentinel@db:5432/sentinel
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-env}
+      STORAGE_DIR: /data/storage
+      AGENT_URL: ${AGENT_URL:-http://agent:9000}
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      SECURITY_TOOLS_DIR: /app/security-tools
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-512}
+      MAX_UNZIPPED_MB: ${MAX_UNZIPPED_MB:-1024}
+      MAX_ZIP_FILES: ${MAX_ZIP_FILES:-20000}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      # seeded admin: created on startup when both are set (root .env -> container)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      # Google sign-in
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:8000/api/v1/auth/google/callback}
+      # where the app is served from in this compose stack (used by the Google redirect)
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    depends_on:
+      db: {condition: service_healthy}
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes: [storage:/data/storage]
+volumes:
+  pgdata:
+  storage:

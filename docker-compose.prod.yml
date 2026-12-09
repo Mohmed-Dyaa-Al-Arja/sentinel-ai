@@ -1,0 +1,21 @@
+# docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build   (Compose 2.24+)
+# Only the web container is public; nginx forwards /api to the backend inside the network.
+services:
+  db:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+  agent:
+    restart: unless-stopped
+    environment:
+      AGENT_API_KEY: ${AGENT_API_KEY:?set it in .env}
+  backend:
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+  frontend:
+    restart: unless-stopped
+    ports: !override
+      - "80:80"

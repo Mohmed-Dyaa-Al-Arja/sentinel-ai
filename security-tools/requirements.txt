@@ -1,0 +1,25 @@
+ruff>=0.9
+pylint>=3.3
+flake8>=7.1
+mypy>=1.14
+pyright>=1.1.390
+bandit>=1.8
+vulture>=2.14
+deptry>=0.23
+check-jsonschema>=0.31
+yamllint>=1.35
+
+# Unit testing, coverage, property-based and mutation testing
+coverage>=7.6
+mutmut>=3.2
+hypothesis>=6.100
+tox>=4.20
+nox>=2024.10
+
+# OpenAPI-driven API testing
+schemathesis>=4.0
+
+# Database, SQL, migration and data-quality testing (Phase 3.6)
+
+# Performance and load testing (Phase 3.7)
+locust>=2.32,<3

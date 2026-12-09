@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.6
+langgraph>=0.2
+fastmcp>=2.0
+httpx>=0.27
+semgrep>=1.70
+PyYAML>=6.0
+pytest>=8.0

@@ -1,0 +1,79 @@
+rules:
+  - id: py-eval
+    languages: [python]
+    severity: ERROR
+    message: Use of eval() on possibly dynamic data
+    pattern: eval(...)
+    metadata: {cwe: "CWE-95", fix: "Avoid eval; use ast.literal_eval or json.loads."}
+  - id: py-exec
+    languages: [python]
+    severity: ERROR
+    message: Use of exec() on possibly dynamic data
+    pattern: exec(...)
+    metadata: {cwe: "CWE-95", fix: "Avoid exec on dynamic input."}
+  - id: py-subprocess-shell
+    languages: [python]
+    severity: WARNING
+    message: subprocess call with shell=True
+    pattern: subprocess.$F(..., shell=True, ...)
+    metadata: {cwe: "CWE-78", fix: "Pass an argument list and avoid shell=True."}
+  - id: py-os-system
+    languages: [python]
+    severity: WARNING
+    message: os.system call
+    pattern: os.system(...)
+    metadata: {cwe: "CWE-78", fix: "Use subprocess with an argument list."}
+  - id: py-sql-fstring
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with an f-string, concatenation or format
+    pattern-either:
+      - pattern: $C.execute(f"...", ...)
+      - pattern: $C.execute("..." + $X, ...)
+      - pattern: $C.execute("...".format(...), ...)
+      - pattern: $C.execute("..." % ..., ...)
+    metadata: {cwe: "CWE-89", fix: "Use parameterized queries."}
+  - id: py-pickle-loads
+    languages: [python]
+    severity: WARNING
+    message: pickle.loads on untrusted data can execute code
+    pattern: pickle.loads(...)
+    metadata: {cwe: "CWE-502", fix: "Use JSON or another safe format."}
+  - id: py-yaml-load
+    languages: [python]
+    severity: WARNING
+    message: yaml.load without a safe loader
+    pattern: yaml.load($X)
+    metadata: {cwe: "CWE-502", fix: "Use yaml.safe_load."}
+  - id: py-weak-hash
+    languages: [python]
+    severity: WARNING
+    message: Weak hash (MD5/SHA1)
+    pattern-either:
+      - pattern: hashlib.md5(...)
+      - pattern: hashlib.sha1(...)
+    metadata: {cwe: "CWE-327", fix: "Use SHA-256 or a password hasher like bcrypt."}
+  - id: py-flask-debug
+    languages: [python]
+    severity: WARNING
+    message: Flask app run with debug=True
+    pattern: $APP.run(..., debug=True, ...)
+    metadata: {cwe: "CWE-489", fix: "Disable debug in production."}
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Use of eval()
+    pattern: eval(...)
+    metadata: {cwe: "CWE-95", fix: "Avoid eval."}
+  - id: js-innerhtml
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Assignment to innerHTML (possible XSS)
+    pattern: $X.innerHTML = $Y
+    metadata: {cwe: "CWE-79", fix: "Use textContent or sanitize the value."}
+  - id: js-child-process-exec
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: child_process.exec with a dynamic command
+    pattern: $CP.exec(...)
+    metadata: {cwe: "CWE-78", fix: "Use execFile with an argument array."}

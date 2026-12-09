@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-ar: "IBM Plex Sans Arabic", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink-950: #04080f;
+  --color-ink-900: #060c17;
+  --color-ink-850: #08101d;
+  --color-ink-800: #0a1424;
+  --color-ink-750: #0c1829;
+  --color-ink-700: #101f33;
+  --color-line: #17253c;
+  --color-line-soft: #101c2e;
+  --color-mute: #8394ad;
+  --color-mute-dim: #5d6d85;
+  --color-acc: #2fe3e0;
+  --color-acc-dim: #16a3a4;
+  --color-crit: #f43f5e;
+  --color-high: #f59e0b;
+  --color-med: #facc15;
+  --color-low: #38bdf8;
+  --color-ok: #34d399;
+}
+
+html, body, #root { height: 100%; }
+
+html { background: #04080f; }
+
+body {
+  margin: 0;
+  background:
+    radial-gradient(1100px 620px at 78% -8%, rgba(47, 227, 224, 0.09), transparent 60%),
+    radial-gradient(900px 520px at 8% 108%, rgba(56, 189, 248, 0.07), transparent 60%),
+    #04080f;
+  background-attachment: fixed;
+  color: #e6edf7;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html[dir="rtl"] body { font-family: var(--font-ar); }
+
+::selection { background: rgba(47, 227, 224, 0.28); }
+
+/* thin scrollbars that match the dark shell */
+* { scrollbar-width: thin; scrollbar-color: #1d2f49 transparent; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: #1d2f49; border-radius: 8px; }
+
+.card {
+  background: linear-gradient(180deg, rgba(12, 24, 41, 0.92), rgba(8, 16, 29, 0.92));
+  border: 1px solid var(--color-line);
+  border-radius: 14px;
+}
+
+.grid-lines {
+  background-image:
+    linear-gradient(rgba(47, 227, 224, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(47, 227, 224, 0.045) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.fade-in { animation: fade .35s ease both; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+input, select, textarea, button { font-family: inherit; }
+
+/* keep long names, paths and big tables from stretching the page */
+.grid > *, main, main .card { min-width: 0; }
+main { overflow-wrap: anywhere; }
+main th, main td .whitespace-nowrap { overflow-wrap: normal; }
+main .overflow-x-auto > table { min-width: 560px; }
+main pre { max-width: 100%; overflow-x: auto; }
