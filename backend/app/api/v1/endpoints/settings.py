@@ -10,7 +10,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import current_user, is_demo
+from app.api.deps import current_user
 from app.core.crypto import decrypt_secret, encrypt_secret, mask_secret
 from app.db.session import get_db
 from app.models import User, UserLLMKey
@@ -95,8 +95,6 @@ def get_llm_key(user: User = Depends(current_user), db: Session = Depends(get_db
 
 @router.put("/llm-key", response_model=LlmKeyOut)
 def set_llm_key(body: LlmKeyIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if is_demo(user):
-        raise HTTPException(403, "The shared demo account cannot change keys")
     key = body.api_key.strip()
     if len(key) < 8:
         raise HTTPException(422, "API key looks too short")
@@ -118,8 +116,6 @@ def set_llm_key(body: LlmKeyIn, user: User = Depends(current_user), db: Session 
 
 @router.delete("/llm-key", response_model=LlmKeyOut)
 def delete_llm_key(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    if is_demo(user):
-        raise HTTPException(403, "The shared demo account cannot change keys")
     row = db.get(UserLLMKey, user.id)
     if row is not None:
         db.delete(row)

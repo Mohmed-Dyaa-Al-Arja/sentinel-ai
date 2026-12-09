@@ -44,3 +44,15 @@ def is_demo(user) -> bool:
     from app.core.config import get_settings
     email = (get_settings().demo_email or "").strip().lower()
     return bool(email) and user.email == email
+
+
+def hidden_account_ids(db, me) -> list:
+    """Accounts the shared demo login must never see: the deployment's own admin (ADMIN_EMAIL).
+    Everyone else sees every account, as before."""
+    from sqlalchemy import select
+    from app.core.config import get_settings
+    from app.models import User
+    admin = (get_settings().admin_email or "").strip().lower()
+    if not admin or not is_demo(me):
+        return []
+    return list(db.scalars(select(User.id).where(User.email == admin)).all())

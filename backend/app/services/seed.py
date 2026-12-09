@@ -19,14 +19,19 @@ log = logging.getLogger(__name__)
 
 
 def seed_demo() -> None:
-    """Shared tester account: admin (view only in the admin area), never owner."""
+    """Shared tester account. It is an owner, may set its own LLM key, and cannot see the ADMIN_EMAIL
+    account anywhere. It still cannot change or remove other accounts (see admin._target)."""
     s = get_settings()
     email = (s.demo_email or "").strip().lower()
     if not email or not s.demo_password:
         return
     with SessionLocal() as db:
-        if db.scalar(select(User).where(User.email == email)) is None:
-            db.add(User(name="Demo tester", email=email, password_hash=hash_password(s.demo_password), role="admin"))
+        existing = db.scalar(select(User).where(User.email == email))
+        if existing is None:
+            db.add(User(name="Demo tester", email=email, password_hash=hash_password(s.demo_password), role="owner"))
+            db.commit()
+        elif existing.role != "owner":
+            existing.role = "owner"
             db.commit()
 
 
