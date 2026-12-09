@@ -30,12 +30,12 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-# Do not report the service healthy until the backend is answering.
+# Do not report the service healthy until both APIs are answering.
 attempt=0
-until curl -fsS http://127.0.0.1:8000/health >/dev/null; do
+until curl -fsS http://127.0.0.1:8000/health >/dev/null && curl -fsS http://127.0.0.1:9000/health >/dev/null; do
   attempt=$((attempt + 1))
-  if ! kill -0 "$BACKEND_PID" 2>/dev/null || [ "$attempt" -ge 60 ]; then
-    echo "Backend failed to become healthy." >&2
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null || ! kill -0 "$AGENT_PID" 2>/dev/null || [ "$attempt" -ge 60 ]; then
+    echo "Backend or Agent failed to become healthy." >&2
     exit 1
   fi
   sleep 2
