@@ -1,6 +1,8 @@
 name: Docker multi-architecture build
 
 on:
+  push:
+    branches: [deploy/oracle-arm64-compat]
   pull_request:
     branches: [main]
     paths:
