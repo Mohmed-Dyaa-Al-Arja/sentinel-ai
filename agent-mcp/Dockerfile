@@ -23,12 +23,13 @@ RUN apt-get update \
     > /etc/apt/sources.list.d/nodesource.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends nodejs \
-    && install -d -m 0755 /usr/share/keyrings \
-    && curl -fsSL https://dl.k6.io/key.gpg | gpg --dearmor -o /usr/share/keyrings/k6-archive-keyring.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" > /etc/apt/sources.list.d/k6.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends k6 \
     && rm -rf /var/lib/apt/lists/* \
+    && case "$TARGETARCH" in \
+         amd64|arm64) K6_ARCH="$TARGETARCH" ;; \
+         *) echo "Unsupported build architecture for k6: $TARGETARCH" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-${K6_ARCH}.tar.gz" \
+    | tar xz --strip-components=1 -C /usr/local/bin "k6-v2.4.0-linux-${K6_ARCH}/k6" \
     && case "$TARGETARCH" in \
          amd64) GITLEAKS_ARCH=x64 ;; \
          arm64) GITLEAKS_ARCH=arm64 ;; \
