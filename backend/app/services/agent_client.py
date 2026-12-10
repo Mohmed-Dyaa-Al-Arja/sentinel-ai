@@ -1,7 +1,7 @@
 """Only place that talks to the AI Agent (Person 3). No LangGraph logic here.
 
 Contract (agent-mcp/api/main.py):
-  POST {AGENT_URL}/agent/run          {project_id, scan_id, project_path, scan_profile} -> {run_id}
+  POST {AGENT_URL}/agent/run          multipart {project_id, scan_id, scan_profile, archive} -> {run_id}
   GET  {AGENT_URL}/agent/runs/{id}    -> {status, current_step, selected_tools, tool_executions, findings}
 
 When AGENT_URL is empty a built-in lightweight analyzer is used so the backend
