@@ -53,10 +53,16 @@ RUN python -m venv /opt/database-tools \
     && /opt/database-tools/bin/pip install --no-cache-dir -r /tmp/database-requirements.txt
 
 
-# Install Node.js testing and analysis tools
+# Install Node.js testing and analysis tools in smaller layers.
+# Keeping each npm transaction bounded avoids oversized single image layers
+# when the registry is behind a request-size-limited proxy.
 RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --global \
-    eslint prettier @biomejs/biome jscpd depcheck knip madge \
-    dependency-cruiser markdownlint-cli jest vitest newman \
+    eslint prettier @biomejs/biome jscpd depcheck knip madge
+
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --global \
+    dependency-cruiser markdownlint-cli jest vitest newman
+
+RUN PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --global \
     @usebruno/cli dredd @stryker-mutator/core \
     @stryker-mutator/jest-runner @stryker-mutator/vitest-runner artillery@^2
 
