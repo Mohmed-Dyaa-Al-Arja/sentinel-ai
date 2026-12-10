@@ -91,7 +91,7 @@ def run_scan(scan_id: str, project_id: str, project_path: str, scan_profile: str
     last: dict = {}
     archive_path = _create_source_archive(project_path)
     try:
-        with httpx.Client(timeout=120, headers=headers) as c:
+        with httpx.Client(timeout=httpx.Timeout(connect=10, read=120, write=600, pool=10), headers=headers) as c:
             payload = {"project_id": project_id, "scan_id": scan_id, "scan_profile": scan_profile}
             if llm_provider and llm_api_key:  # the user's own key, used for this run only
                 payload["llm_provider"] = llm_provider
