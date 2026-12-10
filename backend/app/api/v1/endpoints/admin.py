@@ -8,10 +8,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import is_demo, staff_user
+from app.api.deps import hidden_account_ids, is_demo, staff_user
 from app.db.session import get_db
 from app.models import AuditEvent, Finding, Project, Scan, User
 from app.services import audit
@@ -55,16 +55,31 @@ def _row(db: Session, u: User, me: User) -> dict:
     }
 
 
-def _owner_count(db: Session) -> int:
-    return db.scalar(select(func.count()).select_from(User).where(User.role == "owner")) or 0
+def _owner_count(db: Session, hidden: list | None = None) -> int:
+    q = select(func.count()).select_from(User).where(User.role == "owner")
+    if hidden:
+        q = q.where(User.id.notin_(hidden))
+    return db.scalar(q) or 0
+
+
+def _unhidden(hidden: list):
+    """Audit rows that do not involve a hidden account, as actor or as target."""
+    if not hidden:
+        return []
+    ids = [str(h) for h in hidden]
+    return [or_(AuditEvent.actor_id.is_(None), AuditEvent.actor_id.notin_(hidden)),
+            or_(AuditEvent.target_id.is_(None), AuditEvent.target_id.notin_(ids))]
 
 
 @router.get("/users")
 def list_users(me: User = Depends(staff_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(User).order_by(User.created_at)).all()
-    users = [_row(db, u, me) for u in rows]
+    hidden = hidden_account_ids(db, me)
+    q = select(User).order_by(User.created_at)
+    if hidden:
+        q = q.where(User.id.notin_(hidden))
+    users = [_row(db, u, me) for u in db.scalars(q).all()]
     return {"users": users, "total": len(users), "you": {"id": str(me.id), "role": me.role},
-            "owner_count": _owner_count(db),
+            "owner_count": _owner_count(db, hidden),
             "counts": {"users": len(users), "admins": sum(1 for u in users if u["role"] == "admin"),
                        "suspended": sum(1 for u in users if u["suspended"])}}
 
@@ -74,7 +89,7 @@ def user_detail(user_id: uuid.UUID, me: User = Depends(staff_user), db: Session 
                 limit: int = Query(200, ge=1, le=500)):
     """One account plus its own timeline: what it did, newest first."""
     u = db.get(User, user_id)
-    if u is None:
+    if u is None or u.id in hidden_account_ids(db, me):
         raise HTTPException(404, "User not found")
     events = db.scalars(select(AuditEvent).where(AuditEvent.actor_id == u.id)
                         .order_by(AuditEvent.created_at.desc()).limit(limit)).all()
@@ -91,7 +106,8 @@ def audit_log(me: User = Depends(staff_user), db: Session = Depends(get_db),
               target_id: str | None = None, days: int = Query(30, ge=1, le=365),
               limit: int = Query(200, ge=1, le=500)):
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    q = select(AuditEvent).where(AuditEvent.created_at >= since)
+    keep = _unhidden(hidden_account_ids(db, me))
+    q = select(AuditEvent).where(AuditEvent.created_at >= since, *keep)
     if action:
         q = q.where(AuditEvent.action.like(f"{action}%"))
     if actor_id:
@@ -99,7 +115,7 @@ def audit_log(me: User = Depends(staff_user), db: Session = Depends(get_db),
     if target_id:
         q = q.where(AuditEvent.target_id == target_id)
     rows = db.scalars(q.order_by(AuditEvent.created_at.desc()).limit(limit)).all()
-    by_action = db.execute(select(AuditEvent.action, func.count()).where(AuditEvent.created_at >= since)
+    by_action = db.execute(select(AuditEvent.action, func.count()).where(AuditEvent.created_at >= since, *keep)
                            .group_by(AuditEvent.action).order_by(func.count().desc())).all()
     return {"events": [_event_out(e) for e in rows], "total": len(rows), "days": days,
             "by_action": [{"action": a, "count": c} for a, c in by_action]}

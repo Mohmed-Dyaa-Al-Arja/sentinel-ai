@@ -1,0 +1,47 @@
+databases:
+  - name: sentinel-ai-db
+    databaseName: sentinel
+    user: sentinel
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: sentinel-ai
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: deploy/oracle-arm64-compat
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sentinel-ai-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AGENT_API_KEY
+        generateValue: true
+      - key: AGENT_ALLOWED_ROOT
+        value: /data/storage
+      - key: STORAGE_DIR
+        value: /data/storage
+      - key: SECURITY_TOOLS_DIR
+        value: /app/security-tools
+      - key: AGENT_URL
+        value: http://127.0.0.1:9000
+      - key: AGENT_TIMEOUT_SECONDS
+        value: "900"
+      - key: MAX_UPLOAD_MB
+        value: "512"
+      - key: MAX_UNZIPPED_MB
+        value: "1024"
+      - key: MAX_ZIP_FILES
+        value: "20000"
+      - key: CORS_ORIGINS
+        value: https://sentinel-ai.onrender.com
+      - key: FRONTEND_URL
+        value: https://sentinel-ai.onrender.com

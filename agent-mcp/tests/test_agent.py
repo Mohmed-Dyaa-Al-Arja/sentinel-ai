@@ -1,4 +1,6 @@
 import asyncio
+import io
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -75,26 +77,48 @@ def test_risk_no_invented_cvss():
     assert s3 == s1  # a vector string is not treated as a score
 
 
+def _source_archive(path=FIX):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        root = Path(path)
+        for item in root.rglob("*"):
+            if item.is_file() and not item.is_symlink():
+                zf.write(item, item.relative_to(root).as_posix())
+    return buf.getvalue()
+
+
 def test_api_run_and_poll_and_key(monkeypatch):
     from api.main import app
     c = TestClient(app)
     monkeypatch.setenv("AGENT_API_KEY", "k")
     monkeypatch.delenv("AGENT_ALLOWED_ROOT", raising=False)
-    assert c.post("/agent/run", json={"project_id": "p", "scan_id": "s", "project_path": FIX}).status_code == 401
+    data = {"project_id": "p", "scan_id": "s", "scan_profile": "quick"}
+    files = {"archive": ("source.zip", _source_archive(), "application/zip")}
+    assert c.post("/agent/run", data=data, files=files).status_code == 401
     h = {"X-Agent-Key": "k"}
-    assert c.post("/agent/run", headers=h, json={"project_id": "p", "scan_id": "s", "project_path": "/nope"}).status_code == 400
-    rid = c.post("/agent/run", headers=h, json={"project_id": "p", "scan_id": "s", "project_path": FIX}).json()["run_id"]
+    files = {"archive": ("source.zip", _source_archive(), "application/zip")}
+    response = c.post("/agent/run", headers=h, data=data, files=files)
+    assert response.status_code == 202, response.text
+    rid = response.json()["run_id"]
     d = c.get(f"/agent/runs/{rid}", headers=h).json()
     assert d["status"] == "completed" and d["selected_tools"] and d["findings"]
     assert c.get("/agent/runs/zzz", headers=h).status_code == 404
 
 
-def test_allowed_root(monkeypatch, tmp_path):
+def test_agent_archive_rejects_path_traversal(monkeypatch, tmp_path):
     from api.main import app
     monkeypatch.delenv("AGENT_API_KEY", raising=False)
     monkeypatch.setenv("AGENT_ALLOWED_ROOT", str(tmp_path))
-    r = TestClient(app).post("/agent/run", json={"project_id": "p", "scan_id": "s", "project_path": FIX})
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("../outside.txt", "must not escape")
+    r = TestClient(app).post(
+        "/agent/run",
+        data={"project_id": "p", "scan_id": "s"},
+        files={"archive": ("source.zip", buf.getvalue(), "application/zip")},
+    )
     assert r.status_code == 400
+    assert not (tmp_path.parent / "outside.txt").exists()
 
 
 def test_llm_off_by_default_and_providers(monkeypatch):

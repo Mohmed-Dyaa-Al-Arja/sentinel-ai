@@ -1,14 +1,18 @@
 """Only place that talks to the AI Agent (Person 3). No LangGraph logic here.
 
 Contract (agent-mcp/api/main.py):
-  POST {AGENT_URL}/agent/run          {project_id, scan_id, project_path, scan_profile} -> {run_id}
+  POST {AGENT_URL}/agent/run          multipart {project_id, scan_id, scan_profile, archive} -> {run_id}
   GET  {AGENT_URL}/agent/runs/{id}    -> {status, current_step, selected_tools, tool_executions, findings}
 
 When AGENT_URL is empty a built-in lightweight analyzer is used so the backend
 works stand-alone (dev/tests/demo). Its results are labelled source_tool=builtin-*.
 """
+import os
+import tempfile
 import time
+import zipfile
 from datetime import datetime
+from pathlib import Path
 from typing import Callable
 
 import httpx
@@ -41,6 +45,28 @@ def _security_tools():
         return None
 
 
+def _create_source_archive(project_path: str) -> str:
+    """Package a project's extracted source for transfer to an independently deployed agent."""
+    root = Path(project_path).resolve()
+    if not root.is_dir():
+        raise AgentError("Project source directory is missing on the backend")
+    fd, archive_path = tempfile.mkstemp(prefix="sentinel-source-", suffix=".zip")
+    os.close(fd)
+    try:
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=1) as zf:
+            for item in sorted(root.rglob("*")):
+                if item.is_symlink() or not item.is_file():
+                    continue
+                resolved = item.resolve()
+                if root not in resolved.parents:
+                    continue
+                zf.write(item, item.relative_to(root).as_posix())
+        return archive_path
+    except Exception:
+        Path(archive_path).unlink(missing_ok=True)
+        raise
+
+
 def run_scan(scan_id: str, project_id: str, project_path: str, scan_profile: str, progress: ProgressCb,
              llm_provider: str | None = None, llm_api_key: str | None = None, llm_model: str | None = None,
              should_cancel: Callable[[], bool] | None = None,
@@ -63,16 +89,18 @@ def run_scan(scan_id: str, project_id: str, project_path: str, scan_profile: str
     deadline = time.monotonic() + s.agent_timeout_seconds
     cancel_sent = False
     last: dict = {}
+    archive_path = _create_source_archive(project_path)
     try:
-        with httpx.Client(timeout=30, headers=headers) as c:
-            payload = {"project_id": project_id, "scan_id": scan_id,
-                       "project_path": project_path, "scan_profile": scan_profile}
+        with httpx.Client(timeout=httpx.Timeout(connect=10, read=120, write=600, pool=10), headers=headers) as c:
+            payload = {"project_id": project_id, "scan_id": scan_id, "scan_profile": scan_profile}
             if llm_provider and llm_api_key:  # the user's own key, used for this run only
                 payload["llm_provider"] = llm_provider
                 payload["llm_api_key"] = llm_api_key
                 if llm_model:
                     payload["llm_model"] = llm_model
-            r = c.post(f"{base}/agent/run", json=payload)
+            with open(archive_path, "rb") as source_archive:
+                r = c.post(f"{base}/agent/run", data=payload,
+                           files={"archive": ("source.zip", source_archive, "application/zip")})
             r.raise_for_status()
             start_data = r.json()
             run_id = start_data.get("run_id") if isinstance(start_data, dict) else None
@@ -114,10 +142,17 @@ def run_scan(scan_id: str, project_id: str, project_path: str, scan_profile: str
                     cancel_sent = True
                     deadline = min(deadline, time.monotonic() + 60)
                 time.sleep(2)
+    except httpx.HTTPStatusError as e:
+        if cancel_sent:
+            return _cancelled_result(last)
+        detail = " ".join((e.response.text or "").split())[:180]
+        raise AgentError(f"Agent rejected scan (HTTP {e.response.status_code}): {detail}") from e
     except (httpx.HTTPError, KeyError, ValueError) as e:
         if cancel_sent:  # the user cancelled: keep what landed instead of reporting a failure
             return _cancelled_result(last)
         raise AgentError("Agent service unavailable or returned an invalid response") from e
+    finally:
+        Path(archive_path).unlink(missing_ok=True)
     if cancel_sent:
         return _cancelled_result(last)
     raise AgentError("Agent run timed out")
