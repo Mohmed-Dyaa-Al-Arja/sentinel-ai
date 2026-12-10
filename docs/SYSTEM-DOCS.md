@@ -117,11 +117,12 @@ by the model, otherwise a built-in scripted answer is used.
 1. The frontend uploads the ZIP to the backend (`POST /api/v1/projects/upload`).
 2. The backend validates the archive (no absolute paths, no `..` escapes, entry count, size),
    extracts it under the storage volume and creates a project row.
-3. "Start scan" creates a scan row (status queued) and the backend calls the agent service
-   (`AGENT_URL`) with the extracted source path, the scan type and, if the user has one, their
-   LLM key.
-4. The agent runs the tools in `security-tools/` one by one, streaming progress back; the backend
-   stores progress, tool executions and findings as they arrive.
+3. "Start scan" creates a scan row (status queued). The backend packages that project's extracted
+   source into a ZIP and uploads it over the authenticated internal API to the agent service
+   (`AGENT_URL`), along with the scan type and, if the user has one, their LLM key.
+4. The agent validates the archive, extracts it into a private directory for that scan, and runs
+   the tools in `security-tools/`; the backend polls progress and stores tool executions and findings
+   as they arrive. The agent removes the staged source when the run finishes.
 5. On completion the backend marks the scan completed and creates the report. On error it marks
    the scan failed and stores the agent's reason.
 
@@ -132,7 +133,9 @@ The services are: `frontend` (nginx + static build, proxies `/api` to the backen
 
 - `SECRET_KEY` / `JWT_SECRET` — token signing; changing it signs everyone out.
 - `DATABASE_URL` — Postgres connection.
-- `STORAGE_DIR` — where uploaded projects are extracted; must be writable by the backend and agent.
+- `STORAGE_DIR` — where uploaded projects are extracted by the backend. The agent receives a
+  temporary per-scan source archive over the authenticated internal API; the two services do not
+  need a shared filesystem volume.
 - `AGENT_URL`, `AGENT_API_KEY` — how the backend reaches the agent. These must match the agent's
   own `AGENT_API_KEY`, or every scan fails with an authentication error.
 - `ADMIN_EMAIL`, `ADMIN_PASSWORD` — the seeded admin account created on first start if it does not
@@ -162,9 +165,10 @@ they are empty and no admin is seeded. Check `docker compose exec backend env | 
 nginx body limit), "too many entries" means over `MAX_ZIP_FILES`, "unsafe path" means the archive
 contains absolute paths or `..`. Zip the source without `node_modules`, `.git` and build output.
 
-**Every scan fails immediately.** The agent is unreachable or the API keys differ. Check
-`docker compose ps` (agent healthy), then that `AGENT_API_KEY` is identical for backend and agent,
-and `AGENT_URL` points at the agent service name. The scan's error text shows the agent's reason.
+**Every scan fails immediately.** Check `docker compose ps` (agent healthy), that `AGENT_API_KEY`
+is identical for backend and agent, and that `AGENT_URL` points at the agent service name. The
+backend transfers each project's source archive to the agent, so a shared volume is not required.
+The scan's error text includes the agent's rejection reason when the request is invalid.
 
 **Scans are slow.** Full scans run every tool over every file. Excluding `node_modules`, vendored
 libraries, minified bundles and test fixtures from the ZIP is the biggest win.
