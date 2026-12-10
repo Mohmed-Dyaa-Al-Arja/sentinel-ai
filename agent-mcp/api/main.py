@@ -1,5 +1,5 @@
 """Internal Agent API for the backend.
-POST /agent/run  {project_id, scan_id, project_path, scan_profile, target_url?} -> {run_id}
+POST /agent/run  multipart {project_id, scan_id, scan_profile, archive, target_url?} -> {run_id}
 GET  /agent/runs/{id} -> {status, current_step, selected_tools, tool_executions, findings, decision_log, ...}
 Run: uvicorn api.main:app --port 9000
 """
@@ -78,7 +78,7 @@ def _stage_archive(archive: UploadFile, run_id: str) -> str:
         raise HTTPException(400, "Invalid scan staging directory")
     max_files = int(os.environ.get("AGENT_MAX_FILES", "20000"))
     max_bytes = int(os.environ.get("AGENT_MAX_UNZIPPED_MB", "1024")) * 1024 * 1024
-    max_archive = int(os.environ.get("AGENT_MAX_ARCHIVE_MB", "512")) * 1024 * 1024
+    max_archive = int(os.environ.get("AGENT_MAX_ARCHIVE_MB", "1024")) * 1024 * 1024
     archive_path = run_dir / "source.zip"
     source_dir = run_dir / "source"
     run_dir.mkdir(parents=True, exist_ok=False)
@@ -101,7 +101,7 @@ def _stage_archive(archive: UploadFile, run_id: str) -> str:
                     rel = PurePosixPath(name)
                     mode = (info.external_attr >> 16) & 0o170000
                     if (not name or rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts)
-                            or (rel.parts and ":" in rel.parts[0]) or mode == 0o120000):
+                            or (rel.parts and ":" in rel.parts[0]) or (mode and mode not in (0o100000, 0o040000))):
                         raise HTTPException(400, "Unsafe path or symlink in source archive")
                     total_uncompressed += info.file_size
                     if total_uncompressed > max_bytes:
