@@ -16,7 +16,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates gnupg cloc default-jdk-headless maven \
     && install -d -m 0755 /etc/apt/keyrings \
-    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+    && curl --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 300 -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
     | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
     && chmod 0644 /etc/apt/keyrings/nodesource.gpg \
     && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_24.x nodistro main" \
@@ -28,14 +28,14 @@ RUN apt-get update \
          amd64|arm64) K6_ARCH="$TARGETARCH" ;; \
          *) echo "Unsupported build architecture for k6: $TARGETARCH" >&2; exit 1 ;; \
        esac \
-    && curl -fsSL "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-${K6_ARCH}.tar.gz" \
+    && curl --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 300 -fsSL "https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-${K6_ARCH}.tar.gz" \
     | tar xz --strip-components=1 -C /usr/local/bin "k6-v2.4.0-linux-${K6_ARCH}/k6" \
     && case "$TARGETARCH" in \
          amd64) GITLEAKS_ARCH=x64 ;; \
          arm64) GITLEAKS_ARCH=arm64 ;; \
          *) echo "Unsupported build architecture for Gitleaks: $TARGETARCH" >&2; exit 1 ;; \
        esac \
-    && curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${GITLEAKS_ARCH}.tar.gz" \
+    && curl --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 --max-time 300 -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_${GITLEAKS_ARCH}.tar.gz" \
     | tar xz -C /usr/local/bin gitleaks
 
 # Copy Python requirements
